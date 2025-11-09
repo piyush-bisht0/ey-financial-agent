@@ -38,77 +38,78 @@ st.set_page_config(
 # Custom CSS
 st.markdown("""
 <style>
-    .main-header {
-        font-size: 2.5rem;
-        font-weight: bold;
-        color: #1e3a8a;
-        text-align: center;
-        margin-bottom: 1rem;
+  :root {
+    --bg: #0b1220;
+    --panel: #0f1724;
+    --muted: #9aa4b2;
+    --accent: #7c3aed;
+    --accent-2: #06b6d4;
+    --user-bg: #083344;
+    --assistant-bg: #111827;
+    --card-bg: rgba(255,255,255,0.03);
+    --text: #e6eef6;
+  }
+  .css-1d391kg { background: var(--bg) } /* streamlit main bg fallback */
+  .main-header {
+    font-size: 2.25rem;
+    font-weight: 700;
+    color: var(--text);
+    text-align: center;
+    margin-bottom: 0.5rem;
+    letter-spacing: -0.5px;
+  }
+  .sub-header {
+    font-size: 1rem;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 1.25rem;
+  }
+  .stage-badge { display:inline-flex; align-items:center; gap:.5rem; padding:6px 10px; border-radius:999px; font-weight:600; font-size:0.85rem }
+  .stage-greeting { background: rgba(124,58,237,0.12); color: var(--accent) }
+  .stage-needs { background: rgba(6,182,212,0.08); color: var(--accent-2) }
+  .stage-sales { background: rgba(34,197,94,0.06); color:#16a34a }
+  .stage-verification { background: rgba(59,130,246,0.06); color:#2563eb }
+  .stage-underwriting { background: rgba(249,115,22,0.06); color:#f97316 }
+  .stage-sanction { background: rgba(34,197,94,0.06); color:#10b981 }
+  .stage-closure { background: rgba(148,163,184,0.04); color:var(--muted) }
+
+  .chat-message { padding: 14px; border-radius: 12px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(2,6,23,0.6); color:var(--text); }
+  .user-message { background: linear-gradient(180deg, var(--user-bg), rgba(2,6,23,0.6)); border: 1px solid rgba(255,255,255,0.03); margin-left: auto; max-width: 75%; }
+  .assistant-message { background: linear-gradient(180deg, var(--assistant-bg), rgba(255,255,255,0.02)); border: 1px solid rgba(255,255,255,0.03); margin-right: auto; max-width: 75%; }
+  .chat-message strong { color: #fff; font-weight:700 }
+  .chat-container { padding: 1rem 1.25rem; border-radius: 12px; background: var(--card-bg); }
+  .agent-badge { display:inline-block; padding:4px 8px; border-radius:8px; font-size:0.75rem; font-weight:600; background:rgba(255,255,255,0.04); color:var(--muted); margin-left:8px }
+  .agent-badge.master { background: linear-gradient(90deg,#7c3aed22,#06b6d422); color: #e9d5ff }
+  .assistant-message .agent-badge { margin-left: 8px }
+
+  /* make input area more prominent */
+  .stButton>button, .stDownloadButton>button { border-radius: 8px }
+  .stTextInput>div>div>input, .stTextArea>div>div>textarea { background: rgba(255,255,255,0.02); color:var(--text); border-radius:8px }
+
+  /* reduce wide margins on large screens */
+  @media (min-width: 900px) {
+    .block-container { max-width: 1200px; }
+  }
+    /* Avatars and message rows */
+    .message-row { display:flex; gap:12px; align-items:flex-start; margin-bottom:10px }
+    .message-row.user { flex-direction: row-reverse }
+    .avatar { width:40px; height:40px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; font-weight:700; color:#fff; background:linear-gradient(135deg,#111827,#0b1220); box-shadow:0 2px 6px rgba(2,6,23,0.6) }
+    .avatar.assistant { background:linear-gradient(90deg,#7c3aed,#06b6d4) }
+    .avatar.user { background:linear-gradient(90deg,#2563eb,#06b6d4) }
+    .message-bubble { flex:1 }
+    .message-meta { font-size:0.75rem; color:var(--muted); margin-top:6px }
+    .fade-in { animation: fadeInUp .28s ease both }
+    @keyframes fadeInUp { from { opacity:0; transform: translateY(6px) } to { opacity:1; transform: translateY(0) } }
+    /* compact mobile layout */
+    @media (max-width: 700px) {
+        .chat-container { padding: 0.5rem }
+        .avatar { width:34px; height:34px; font-size:0.85rem }
+        .chat-message { padding:10px }
+        .block-container { padding-left: 8px; padding-right: 8px }
     }
-    .sub-header {
-        font-size: 1.2rem;
-        color: #4b5563;
-        text-align: center;
-        margin-bottom: 2rem;
-    }
-    .stage-badge {
-        display: inline-block;
-        padding: 0.25rem 0.75rem;
-        border-radius: 0.5rem;
-        font-weight: bold;
-        font-size: 0.875rem;
-    }
-    .stage-greeting {
-        background-color: #dbeafe;
-        color: #1e40af;
-    }
-    .stage-needs {
-        background-color: #fef3c7;
-        color: #92400e;
-    }
-    .stage-sales {
-        background-color: #d1fae5;
-        color: #065f46;
-    }
-    .stage-verification {
-        background-color: #e0e7ff;
-        color: #3730a3;
-    }
-    .stage-underwriting {
-        background-color: #fce7f3;
-        color: #831843;
-    }
-    .stage-sanction {
-        background-color: #d1fae5;
-        color: #065f46;
-    }
-    .stage-closure {
-        background-color: #f3f4f6;
-        color: #374151;
-    }
-    .chat-message {
-        padding: 1rem;
-        border-radius: 0.5rem;
-        margin-bottom: 1rem;
-    }
-    .user-message {
-        background-color: #dbeafe;
-        margin-left: 2rem;
-    }
-    .assistant-message {
-        background-color: #f3f4f6;
-        margin-right: 2rem;
-    }
-    .agent-badge {
-        display: inline-block;
-        padding: 0.15rem 0.5rem;
-        margin-left: 0.5rem;
-        border-radius: 0.4rem;
-        font-size: 0.75rem;
-        font-weight: 600;
-        background-color: #e5e7eb;
-        color: #374151;
-    }
+    /* font import */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap');
+    body, .block-container, .stApp, .main-header { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial }
 </style>
 """, unsafe_allow_html=True)
 
@@ -157,7 +158,7 @@ def extract_amount(message: str) -> float:
     
     # Pattern for amounts like "5 lakh", "500000", "5L", etc.
     patterns = [
-        (r'(\d+\.?\d*)\s*(?:lakh|lakhs|lac|lacs)', 100000),
+    (r'(\d+\.?\d*)\s*(?:lakh|lakhs|lac|lacs|lak)', 100000),
         (r'(\d+\.?\d*)\s*(?:l|L)', 100000),
         (r'(\d+\.?\d*)\s*(?:thousand|k|K)', 1000),
         (r'(\d{4,})', 1),
@@ -363,11 +364,35 @@ def main():
         for message in st.session_state.messages:
             role_class = "user-message" if message["role"] == "user" else "assistant-message"
             role_label = "You" if message["role"] == "user" else "Assistant"
-            agent_badge = f"<span class='agent-badge'>{message.get('agent','master').title()}</span>" if message["role"]=="assistant" else ""
-            st.markdown(
-                f"<div class='chat-message {role_class}'><strong>{role_label}:</strong> {agent_badge}<br>{message['content']}</div>",
-                unsafe_allow_html=True
-            )
+            agent_name = (message.get('agent','master') or 'master').lower()
+            safe_agent_name = ''.join(c for c in agent_name if c.isalnum() or c == '_')
+            agent_badge = f"<span class='agent-badge {safe_agent_name}'>{message.get('agent','master').title()}</span>" if message["role"]=="assistant" else ""
+            # Render a message row with avatar, bubble, and optional agent badge
+            ts = datetime.now().strftime('%H:%M')
+            # Escape content lightly (keep simple HTML) - Streamlit will render markdown
+            content_html = message['content'].replace('\n', '<br>')
+            if message['role'] == 'assistant':
+                html = f"""
+                <div class='message-row assistant fade-in'>
+                    <div class='avatar assistant'>{(message.get('agent') or 'A')[0:1].upper()}</div>
+                    <div class='message-bubble'>
+                        <div class='chat-message assistant-message'><strong>Assistant:</strong> {agent_badge}<div style='margin-top:8px'>{content_html}</div></div>
+                        <div class='message-meta'>{ts} • {message.get('agent','master').title()}</div>
+                    </div>
+                </div>
+                """
+            else:
+                # user message
+                html = f"""
+                <div class='message-row user fade-in'>
+                    <div class='avatar user'>You</div>
+                    <div class='message-bubble'>
+                        <div class='chat-message user-message'><strong>You:</strong><div style='margin-top:8px'>{content_html}</div></div>
+                        <div class='message-meta'>{ts}</div>
+                    </div>
+                </div>
+                """
+            st.markdown(html, unsafe_allow_html=True)
     
     # Chat input
     st.divider()

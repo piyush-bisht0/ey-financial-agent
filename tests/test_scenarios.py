@@ -6,7 +6,7 @@ import os
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from src.workflow.graph import create_loan_workflow
-from src.tools.crm_tools import get_customer_by_id
+from src.tools.crm_tools import get_customer_by_id, simulate_otp_generation
 import time
 
 
@@ -91,7 +91,9 @@ class Scenario1_EasyApproval(TestScenario):
         # Verify OTP
         state = self.workflow.get_session_state(self.session_id)
         print("\n[System: Extract OTP from previous message]")
-        self.send_message("123456")  # Demo OTP
+        # Use the demo OTP generation to compute the OTP for the customer's phone
+        demo_otp = simulate_otp_generation(customer['phone'])
+        self.send_message(demo_otp)
         
         # Verify address
         self.send_message("Yes, that's my current address")
@@ -107,9 +109,11 @@ class Scenario1_EasyApproval(TestScenario):
         # Final state
         state = self.workflow.get_session_state(self.session_id)
         self.print_separator()
-        print("✅ TEST RESULT: SUCCESS - INSTANT APPROVAL")
-        print(f"Approved Amount: ₹{state.get('approved_amount', 0):,.2f}")
-        print(f"Monthly EMI: ₹{state.get('monthly_emi', 0):,.2f}")
+        print(f"✅ TEST RESULT: SUCCESS - INSTANT APPROVAL")
+        approved_amt = state.get('approved_amount') or 0
+        monthly_emi = state.get('monthly_emi') or 0
+        print(f"Approved Amount: ₹{approved_amt:,.2f}")
+        print(f"Monthly EMI: ₹{monthly_emi:,.2f}")
         print(f"Sanction Letter: {state.get('sanction_letter_url', 'Generated')}")
         self.print_separator()
 
@@ -155,7 +159,8 @@ class Scenario2_ConditionalApproval(TestScenario):
         # Stage 4: Verification
         self.print_stage("STAGE 4: VERIFICATION")
         self.send_message("SEND OTP")
-        self.send_message("123456")
+        demo_otp = simulate_otp_generation(customer['phone'])
+        self.send_message(demo_otp)
         self.send_message("Confirmed, same address")
         
         # Stage 5: Underwriting (Needs Documents)
@@ -179,8 +184,10 @@ class Scenario2_ConditionalApproval(TestScenario):
         state = self.workflow.get_session_state(self.session_id)
         self.print_separator()
         print("✅ TEST RESULT: SUCCESS - CONDITIONAL APPROVAL")
-        print(f"Approved Amount: ₹{state.get('approved_amount', 0):,.2f}")
-        print(f"Monthly EMI: ₹{state.get('monthly_emi', 0):,.2f}")
+        approved_amt = state.get('approved_amount') or 0
+        monthly_emi = state.get('monthly_emi') or 0
+        print(f"Approved Amount: ₹{approved_amt:,.2f}")
+        print(f"Monthly EMI: ₹{monthly_emi:,.2f}")
         print(f"Condition: Salary slip verified")
         self.print_separator()
 
@@ -226,7 +233,8 @@ class Scenario3_Rejection(TestScenario):
         # Stage 4: Verification
         self.print_stage("STAGE 4: VERIFICATION")
         self.send_message("SEND OTP")
-        self.send_message("123456")
+        demo_otp = simulate_otp_generation(customer['phone'])
+        self.send_message(demo_otp)
         self.send_message("Yes, correct address")
         
         # Stage 5: Underwriting (Rejection)
@@ -268,13 +276,17 @@ def run_all_scenarios():
     scenario1 = Scenario1_EasyApproval(workflow)
     scenario1.run()
     
-    input("\n⏸️  Press Enter to continue to Scenario 2...")
+    # Non-interactive pause replaced for automated runs
+    print("\n⏸️  Continuing to Scenario 2...")
+    time.sleep(1)
     
     # Scenario 2: Conditional Approval
     scenario2 = Scenario2_ConditionalApproval(workflow)
     scenario2.run()
     
-    input("\n⏸️  Press Enter to continue to Scenario 3...")
+    # Non-interactive pause replaced for automated runs
+    print("\n⏸️  Continuing to Scenario 3...")
+    time.sleep(1)
     
     # Scenario 3: Rejection
     scenario3 = Scenario3_Rejection(workflow)

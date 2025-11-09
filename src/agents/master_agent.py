@@ -63,8 +63,8 @@ Remember: You are the primary interface. Keep conversation natural and guide the
             Updated state and response
         """
         # Get conversation context
-        conversation_context = get_conversation_context(state, last_n=5)
-        
+        conversation_context = get_conversation_context(state, last_n=8)
+
         # Get customer context if available
         customer_context = ""
         if state.get("customer_id"):
@@ -72,6 +72,34 @@ Remember: You are the primary interface. Keep conversation natural and guide the
         
         # Determine current stage and appropriate response
         current_stage = state.get("current_stage", "greeting")
+
+        # Lightweight extraction: try to capture name and amount from the user's message
+        state_updates: Dict[str, Any] = {}
+        try:
+            import re as _re
+            # name patterns: "i am <name>", "my name is <name>", "i'm <name>"
+            name_match = _re.search(r"\b(?:i am|i'm|im|my name is)\s+([A-Za-z][A-Za-z\-']{0,30})\b", user_message, _re.IGNORECASE)
+            if name_match:
+                state_updates["customer_name"] = name_match.group(1).title()
+
+            # amount patterns (support lakh, lak, k, plain numbers)
+            amount_patterns = [
+                (r"(\d+\.?\d*)\s*(?:lakh|lakhs|lac|lacs|lak)", 100000),
+                (r"(\d+\.?\d*)\s*(?:l|L)", 100000),
+                (r"(\d+\.?\d*)\s*(?:thousand|k|K)", 1000),
+                (r"\b(\d{4,})\b", 1),
+            ]
+            for pat, mult in amount_patterns:
+                m = _re.search(pat, user_message, _re.IGNORECASE)
+                if m:
+                    try:
+                        state_updates["requested_amount"] = float(m.group(1)) * mult
+                        break
+                    except Exception:
+                        pass
+        except Exception:
+            # non-critical; continue without updates
+            state_updates = state_updates
         
         # Build prompt based on stage
         prompt = self._build_prompt(
@@ -82,9 +110,27 @@ Remember: You are the primary interface. Keep conversation natural and guide the
             state=state
         )
         
-        # Get response from LLM
-        response = self.llm.invoke(prompt)
-        response_text = response.content
+        # Get response from LLM, with a safe fallback to the mock LLM on errors
+        try:
+            response = self.llm.invoke(prompt)
+            response_text = response.content
+        except Exception as e:
+            # Log warning to stdout and fallback to mock LLM so UI remains responsive
+            print(f"[WARN] LLM invocation failed: {e}. Falling back to Mock LLM.")
+            try:
+                from src.utils.mock_llm import get_mock_llm
+
+                mock = get_mock_llm()
+                # The mock model follows the same interface used by langchain chat models
+                mresp = mock.invoke(prompt)
+                response_text = getattr(mresp, 'content', None) or str(mresp)
+            except Exception as ex:
+                # Last-resort fallback: return a simple, helpful message
+                print(f"[ERROR] Mock LLM fallback also failed: {ex}")
+                response_text = (
+                    "Sorry — our language service is temporarily unavailable. "
+                    "Please try again in a few moments or use a different flow."
+                )
         
         # Determine next action and stage transition
         next_action, new_stage = self._determine_next_action(
@@ -93,11 +139,12 @@ Remember: You are the primary interface. Keep conversation natural and guide the
             response=response_text,
             state=state
         )
-        
+
         return {
             "response": response_text,
             "next_action": next_action,
-            "new_stage": new_stage
+            "new_stage": new_stage,
+            "state_updates": state_updates
         }
     
     def _build_prompt(
@@ -152,10 +199,45 @@ Provide clear next steps and contact information for any questions.
         
         instruction = stage_instructions.get(current_stage, "")
         
+        # Build a concise state summary to give the model necessary context
+        state_summary_parts = []
+        try:
+            if state.get("customer_name"):
+                state_summary_parts.append(f"Name: {state.get('customer_name')}")
+            if state.get("customer_id"):
+                state_summary_parts.append(f"Customer ID: {state.get('customer_id')}")
+            if state.get("requested_amount"):
+                state_summary_parts.append(f"Requested Amount: ₹{state.get('requested_amount'):,.0f}")
+            if state.get("approved_amount"):
+                state_summary_parts.append(f"Approved Amount: ₹{state.get('approved_amount'):,.0f}")
+            if state.get("tenure_months"):
+                state_summary_parts.append(f"Tenure (months): {state.get('tenure_months')}")
+            if state.get("interest_rate"):
+                state_summary_parts.append(f"Interest Rate: {state.get('interest_rate')*100:.2f}%")
+            if state.get("monthly_emi"):
+                state_summary_parts.append(f"Monthly EMI: ₹{state.get('monthly_emi'):,.2f}")
+            if state.get("recommended_offers"):
+                offers = state.get("recommended_offers") or []
+                if offers:
+                    # include up to 2 offers summary
+                    s = []
+                    for o in offers[:2]:
+                        s.append(f"{int(o.get('tenure_months',0))}m @ {o.get('interest_rate',0)*100:.2f}% -> EMI ₹{o.get('monthly_emi',0):,.2f}")
+                    state_summary_parts.append("Offers: " + "; ".join(s))
+            if state.get("application_status"):
+                state_summary_parts.append(f"Application Status: {state.get('application_status')}")
+        except Exception:
+            state_summary_parts = []
+
+        state_summary = "\n".join(state_summary_parts) if state_summary_parts else "(no structured loan data yet)"
+
         prompt = f"""{self.system_prompt}
 
 CURRENT STAGE: {current_stage}
 {instruction}
+
+STATE SUMMARY:
+{state_summary}
 
 CUSTOMER INFORMATION:
 {customer_context if customer_context else "No customer information available yet"}
@@ -165,7 +247,7 @@ CONVERSATION HISTORY:
 
 CUSTOMER'S MESSAGE: {user_message}
 
-Respond naturally and appropriately for the current stage. If you need to delegate to a specialized agent, indicate that in your response and I'll coordinate."""
+Respond naturally and appropriately for the current stage. If you need to delegate to a specialized agent, indicate that in your response and return a short clear instruction (e.g., 'delegate_to_underwriting') in your text so the orchestrator can act."""
         
         return prompt
     
@@ -190,11 +272,20 @@ Respond naturally and appropriately for the current stage. If you need to delega
             if state.get("requested_amount"):
                 return ("delegate_to_sales", "sales_negotiation")
             
+            # Try to detect a name ("i am <name>" / "my name is <name>") and store it for personalization
+            import re
+            name_match = re.search(r"\b(?:i am|i'm|my name is)\s+([a-zA-Z][a-zA-Z\-']{0,30})\b", user_message_lower, re.IGNORECASE)
+            if name_match:
+                try:
+                    state["customer_name"] = name_match.group(1).title()
+                except Exception:
+                    pass
+
             # Try to detect amount directly from message even without loan keywords
             import re
             amt = None
             patterns = [
-                (r"(\d+\.?\d*)\s*(?:lakh|lakhs|lac|lacs)", 100000),
+                (r"(\d+\.?\d*)\s*(?:lakh|lakhs|lac|lacs|lak)", 100000),
                 (r"(\d+\.?\d*)\s*(?:l|L)", 100000),
                 (r"(\d+\.?\d*)\s*(?:thousand|k|K)", 1000),
                 (r"(\d{4,})", 1),

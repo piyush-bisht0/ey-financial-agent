@@ -101,14 +101,39 @@ def main():
     print_header("Environment Configuration")
     
     if not os.path.exists('.env'):
-        print("Creating .env file from template...")
-        if os.path.exists('.env.example'):
-            with open('.env.example', 'r') as src, open('.env', 'w') as dst:
-                dst.write(src.read())
-            print("✅ Created .env file")
-            print("\n⚠️  IMPORTANT: Edit .env and add your OpenAI API key!")
-        else:
-            print("❌ .env.example not found")
+        print("Creating .env file with default configuration...")
+        env_content = """# OpenAI Configuration
+OPENAI_API_KEY=your_openai_api_key_here
+OPENAI_MODEL=gpt-3.5-turbo
+
+# Google Configuration
+GOOGLE_API_KEY=your_google_api_key_here
+GOOGLE_MODEL=gemini-pro
+
+# Anthropic Configuration (Optional)
+# ANTHROPIC_API_KEY=your_anthropic_api_key_here
+
+# Application Settings
+ENVIRONMENT=development
+DEBUG=True
+
+# API Settings
+API_HOST=0.0.0.0
+API_PORT=8000
+
+# Streamlit Settings
+STREAMLIT_PORT=8501
+
+# Mock API URLs
+CRM_API_URL=http://localhost:8000/api/crm
+CREDIT_BUREAU_API_URL=http://localhost:8000/api/credit-bureau
+OFFER_MART_API_URL=http://localhost:8000/api/offers
+DOCUMENT_API_URL=http://localhost:8000/api/documents
+"""
+        with open('.env', 'w') as f:
+            f.write(env_content)
+        print("✅ Created .env file")
+        print("\n⚠️  IMPORTANT: Edit .env and add your API keys!")
     else:
         print("✅ .env file already exists")
     

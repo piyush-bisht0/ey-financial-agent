@@ -13,7 +13,9 @@ class MockChatModel(BaseChatModel):
     
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.conversation_count = {}  # Track conversation turns per session
+        # BaseChatModel is a pydantic model, which restricts arbitrary attribute
+        # assignment. Use object.__setattr__ to attach local runtime state.
+        object.__setattr__(self, 'conversation_count', {})  # Track conversation turns per session
     
     @property
     def _llm_type(self) -> str:

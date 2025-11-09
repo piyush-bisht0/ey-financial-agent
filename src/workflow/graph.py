@@ -42,15 +42,24 @@ def master_agent_node(state: LoanApplicationState) -> LoanApplicationState:
     
     # Process the message
     result = master_agent.process_message(state, user_message)
-    
-    # Update state with response
-    new_state = add_message(state, "assistant", result["response"], "master")
+
+    # If the agent returned any structured state updates (e.g., detected name/amount), apply them first
+    updated_state = state
+    if result.get("state_updates"):
+        try:
+            updated_state = update_state(updated_state, result.get("state_updates") or {})
+        except Exception:
+            updated_state = updated_state
+
+    # Add assistant response into conversation history
+    new_state = add_message(updated_state, "assistant", result["response"], "master")
+    # Apply stage/next_action updates
     new_state = update_state(new_state, {
-        "current_stage": result["new_stage"],
-        "next_action": result["next_action"],
+        "current_stage": result.get("new_stage"),
+        "next_action": result.get("next_action"),
         "active_agent": "master"
     })
-    
+
     return new_state
 
 
@@ -428,6 +437,11 @@ def underwriting_agent_node(state: LoanApplicationState) -> LoanApplicationState
             "active_agent": "master",
             "next_action": None
         })
+
+        # Defensive: if underwriting approved but approved_amount not set, default to requested_amount
+        if result["decision"] == "approved" and not new_state.get("approved_amount"):
+            requested = new_state.get("requested_amount") or result.get("approved_amount") or 0
+            new_state = update_state(new_state, {"approved_amount": requested})
         
         # Update application status based on decision
         if result["decision"] == "approved":
@@ -605,7 +619,16 @@ class LoanApplicationWorkflow:
         """
         state = create_initial_state(customer_id)
         session_id = state["session_id"]
+        # Store initial state
         self.sessions[session_id] = state
+        # Invoke the workflow once to allow the master agent to emit an initial greeting
+        try:
+            result = self.workflow.invoke(state)
+            # Update stored session with the result (which may contain greeting)
+            self.sessions[session_id] = result
+        except Exception:
+            # If invocation fails for any reason, keep the initial state
+            pass
         return session_id
     
     def process_message(

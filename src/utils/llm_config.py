@@ -27,16 +27,39 @@ def get_llm(temperature: float = 0.7, model: Optional[str] = None):
     if google_api_key and google_api_key != "your_google_api_key_here":
         try:
             from langchain_google_genai import ChatGoogleGenerativeAI
-            
             model_name = model or os.getenv("GOOGLE_MODEL", "gemini-pro")
-            print(f"[OK] Using Google Gemini: {model_name}")
-            
-            return ChatGoogleGenerativeAI(
-                model=model_name,
-                temperature=temperature,
-                google_api_key=google_api_key,
-                convert_system_message_to_human=True  # Gemini doesn't support system messages directly
-            )
+            print(f"[INFO] Initializing Google Gemini model: {model_name}")
+
+            try:
+                return ChatGoogleGenerativeAI(
+                    model=model_name,
+                    temperature=temperature,
+                    google_api_key=google_api_key,
+                    convert_system_message_to_human=True  # Gemini doesn't support system messages directly
+                )
+            except Exception as inner_e:
+                # If the configured model is not available for this API version, try a few common fallbacks
+                print(f"[WARN] Failed to initialize configured Gemini model '{model_name}': {inner_e}")
+                fallback_models = [
+                    "gemini-2.5-pro",
+                    "gemini-2.5-flash",
+                    "gemini-2.0-flash",
+                    "gemini-pro-latest",
+                    "gemini-flash-latest",
+                ]
+                for fm in fallback_models:
+                    try:
+                        print(f"[INFO] Trying fallback Gemini model: {fm}")
+                        return ChatGoogleGenerativeAI(
+                            model=fm,
+                            temperature=temperature,
+                            google_api_key=google_api_key,
+                            convert_system_message_to_human=True
+                        )
+                    except Exception as e2:
+                        print(f"[WARN] Fallback model '{fm}' failed: {e2}")
+                # If all fallbacks fail, re-raise the original inner exception to be handled below
+                raise inner_e
         except ImportError:
             print("[WARN] Google Gemini packages not installed, trying OpenAI...")
         except Exception as e:
